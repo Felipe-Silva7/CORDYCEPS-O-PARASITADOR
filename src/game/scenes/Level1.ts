@@ -23,6 +23,8 @@ export class Level1 extends Scene {
   private hasInfectedOnce = false;
   private exitGuideText!: Phaser.GameObjects.Text;
   private exitGuideArrow!: Phaser.GameObjects.Triangle;
+  private startX = 220;
+  private startY = 260;
 
   constructor() {
     super('Level1');
@@ -37,18 +39,18 @@ export class Level1 extends Scene {
 
     // 2. Spawn Nests
     this.nests = this.physics.add.staticGroup();
-    this.createNest(100, 100); // Start Nest
+    this.createNest(this.startX, this.startY); // Start Nest
     this.createNest(800, 600); // Mid Nest
 
     // 3. Spawn Player
-    this.player = new Player(this, 100, 100);
+    this.player = new Player(this, this.startX, this.startY);
     
     // Camera follow
-    this.cameras.main.startFollow(this.player, true, 0.1, 0.1, -Math.round(this.scale.width * 0.18), 0);
+    this.cameras.main.startFollow(this.player, true, 0.1, 0.1, Math.round(this.scale.width * 0.18), 0);
     this.cameras.main.setBounds(0, 0, 1600, 1200);
 
     this.scale.on('resize', (gameSize: Phaser.Structs.Size) => {
-      this.cameras.main.startFollow(this.player, true, 0.1, 0.1, -Math.round(gameSize.width * 0.18), 0);
+      this.cameras.main.startFollow(this.player, true, 0.1, 0.1, Math.round(gameSize.width * 0.18), 0);
     });
 
     // 4. Spawn Enemies
@@ -103,7 +105,7 @@ export class Level1 extends Scene {
       wordWrap: { width: 320 },
     }).setOrigin(0, 0.5).setScrollFactor(0).setDepth(130).setVisible(false);
 
-    this.exitGuideArrow = this.add.triangle(0, 0, 0, 14, 34, 0, 34, 28, 0x00aaff, 0.9)
+    this.exitGuideArrow = this.add.triangle(0, 0, 34, 14, 0, 0, 0, 28, 0x00aaff, 0.9)
       .setOrigin(0.5)
       .setScrollFactor(0)
       .setDepth(131)
@@ -127,19 +129,14 @@ export class Level1 extends Scene {
     this.player.update(time, delta);
 
     // Check for infection targets
-    const { player: playerState, input } = useGameStore.getState();
+    const { input } = useGameStore.getState();
 
     const keyDown = this.player.infectionKey.isDown;
     const interactPressed = (keyDown && !this.prevKeyEDown) || (input.interact && !this.prevInteractDown);
     this.prevKeyEDown = keyDown;
     this.prevInteractDown = input.interact;
     
-    if (playerState.mode === 'spore') {
-      this.checkInfection(time, interactPressed);
-    } else {
-      this.infectionText.setVisible(false);
-      this.cancelInfection();
-    }
+    this.checkInfection(time, interactPressed);
 
     if (this.hasInfectedOnce) {
       this.updateExitGuidance();
@@ -223,8 +220,10 @@ export class Level1 extends Scene {
 
     const enemy = nearestEnemy as Enemy;
     const name = enemy.stats.displayName ?? enemy.stats.type;
+    const { player: playerStateNow } = useGameStore.getState();
+    const actionLabel = playerStateNow.mode === 'spore' ? 'Infectar' : 'Trocar hospedeiro';
     this.infectionText
-      .setText(`Alvo: ${name}  |  Toque/Pressione E para iniciar (2s)`) 
+      .setText(`Alvo: ${name}  |  Toque/Pressione E: ${actionLabel} (2s)`) 
       .setPosition(promptX, promptY)
       .setVisible(true);
 
@@ -298,7 +297,7 @@ export class Level1 extends Scene {
       // Respawn at last nest or start
       const { resetPlayerToSpore } = useGameStore.getState();
       resetPlayerToSpore();
-      this.player.setPosition(100, 100);
+      this.player.setPosition(this.startX, this.startY);
       this.player.setVelocity(0, 0);
   }
 }

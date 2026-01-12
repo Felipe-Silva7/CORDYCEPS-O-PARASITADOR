@@ -27,6 +27,8 @@ export class Level3 extends Scene {
   private exitMarker!: Phaser.GameObjects.Rectangle;
   private exitGuideText!: Phaser.GameObjects.Text;
   private exitGuideArrow!: Phaser.GameObjects.Triangle;
+  private startX = 260;
+  private startY = 1320;
 
   constructor() {
     super('Level3');
@@ -39,11 +41,11 @@ export class Level3 extends Scene {
     this.walls = this.physics.add.staticGroup();
     this.createArena();
 
-    this.player = new Player(this, 200, 1400);
-    this.cameras.main.startFollow(this.player, true, 0.1, 0.1, -Math.round(this.scale.width * 0.18), 0);
+    this.player = new Player(this, this.startX, this.startY);
+    this.cameras.main.startFollow(this.player, true, 0.1, 0.1, Math.round(this.scale.width * 0.18), 0);
     this.cameras.main.setBounds(0, 0, 2400, 1600);
     this.scale.on('resize', (gameSize: Phaser.Structs.Size) => {
-      this.cameras.main.startFollow(this.player, true, 0.1, 0.1, -Math.round(gameSize.width * 0.18), 0);
+      this.cameras.main.startFollow(this.player, true, 0.1, 0.1, Math.round(gameSize.width * 0.18), 0);
     });
 
     this.enemies = this.physics.add.group({
@@ -100,7 +102,7 @@ export class Level3 extends Scene {
       padding: { x: 10, y: 6 },
       wordWrap: { width: 320 },
     }).setOrigin(0, 0.5).setScrollFactor(0).setDepth(130).setVisible(false);
-    this.exitGuideArrow = this.add.triangle(0, 0, 0, 14, 34, 0, 34, 28, 0xffee00, 0.95)
+    this.exitGuideArrow = this.add.triangle(0, 0, 34, 14, 0, 0, 0, 28, 0xffee00, 0.95)
       .setOrigin(0.5)
       .setScrollFactor(0)
       .setDepth(131)
@@ -112,18 +114,13 @@ export class Level3 extends Scene {
   update(time: number, delta: number) {
     this.player.update(time, delta);
 
-    const { player: playerState, input } = useGameStore.getState();
+    const { input } = useGameStore.getState();
     const keyDown = this.player.infectionKey.isDown;
     const interactPressed = (keyDown && !this.prevKeyEDown) || (input.interact && !this.prevInteractDown);
     this.prevKeyEDown = keyDown;
     this.prevInteractDown = input.interact;
 
-    if (playerState.mode === 'spore') {
-      this.checkInfection(time, interactPressed);
-    } else {
-      this.infectionText.setVisible(false);
-      this.cancelInfection();
-    }
+    this.checkInfection(time, interactPressed);
 
     if (this.objectiveDone) {
       this.updateExitGuidance();
@@ -199,8 +196,10 @@ export class Level3 extends Scene {
 
     const enemy = nearestEnemy as Enemy;
     const name = enemy.stats.displayName ?? enemy.stats.type;
+    const { player: playerStateNow } = useGameStore.getState();
+    const actionLabel = playerStateNow.mode === 'spore' ? 'Infectar' : 'Trocar hospedeiro';
     this.infectionText
-      .setText(`Alvo: ${name}  |  Toque/Pressione E para iniciar (2.8s)`)
+      .setText(`Alvo: ${name}  |  Toque/Pressione E: ${actionLabel} (2.8s)`)
       .setPosition(promptX, promptY)
       .setVisible(true);
 
@@ -275,4 +274,3 @@ export class Level3 extends Scene {
     this.exitGuideArrow.setPosition(arrowX, arrowY).setRotation(angle).setVisible(true);
   }
 }
-
