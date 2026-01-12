@@ -1,12 +1,15 @@
 import { Scene } from 'phaser';
 import { Player } from '../entities/Player';
 import { Enemy, ENEMIES } from '../entities/Enemy';
+import { Hunter } from '../entities/Hunter';
 import { useGameStore } from '../../store/gameStore';
 import { playSound } from '../systems/Audio';
 
 export class Level1 extends Scene {
   private player!: Player;
   private enemies!: Phaser.Physics.Arcade.Group;
+  private hunters!: Phaser.Physics.Arcade.Group;
+  private poison!: Phaser.Physics.Arcade.Group;
   private nests!: Phaser.Physics.Arcade.StaticGroup;
   private exitZone!: Phaser.GameObjects.Zone;
   private exitX = 1500;
@@ -61,6 +64,10 @@ export class Level1 extends Scene {
 
     this.spawnEnemies();
 
+    this.poison = this.physics.add.group();
+    this.hunters = this.physics.add.group();
+    this.spawnHunters();
+
     // 5. Exit Zone (To Level 2)
     // Placed at bottom right
     this.add.rectangle(this.exitX, this.exitY, 100, 100, 0x0000ff, 0.3); // Visual marker
@@ -77,6 +84,21 @@ export class Level1 extends Scene {
     this.physics.add.collider(this.player, this.nests, this.onNestTouch, undefined, this);
     this.physics.add.collider(this.enemies, this.nests); 
     this.physics.add.collider(this.enemies, this.enemies);
+
+    this.physics.add.collider(this.hunters, this.nests);
+    this.physics.add.collider(this.hunters, this.hunters);
+    this.physics.add.overlap(this.player, this.hunters, (_p, h) => {
+      (h as Hunter).onContactDamage(this.time.now);
+    });
+
+    this.physics.add.collider(this.poison, this.nests, (p) => {
+      (p as Phaser.Physics.Arcade.Image).destroy();
+    });
+    this.physics.add.overlap(this.player, this.poison, (_p, proj) => {
+      (proj as Phaser.Physics.Arcade.Image).destroy();
+      const { player, updateHp } = useGameStore.getState();
+      updateHp(player.mode === 'host' ? -12 : -1);
+    });
     
     this.physics.add.overlap(this.player, this.exitZone, this.onExitReach, undefined, this);
 
@@ -138,6 +160,8 @@ export class Level1 extends Scene {
     
     this.checkInfection(time, interactPressed);
 
+    this.cleanupPoison();
+
     if (this.hasInfectedOnce) {
       this.updateExitGuidance();
     }
@@ -159,6 +183,35 @@ export class Level1 extends Scene {
       const enemy = new Enemy(this, x, y, ENEMIES.SPIDER);
       this.enemies.add(enemy);
     }
+  }
+
+  private spawnHunters() {
+    const spawns = 2;
+    for (let i = 0; i < spawns; i++) {
+      const x = Phaser.Math.Between(420, 1500);
+      const y = Phaser.Math.Between(260, 1100);
+      const hunter = new Hunter(this, x, y, this.player, this.poison, {
+        speed: 140,
+        shootCooldownMs: 1200,
+        shootRange: 420,
+      });
+      this.hunters.add(hunter);
+    }
+  }
+
+  private cleanupPoison() {
+    const now = this.time.now;
+    this.poison.getChildren().forEach((child) => {
+      const p = child as Phaser.Physics.Arcade.Image;
+      const spawnMs = (p.getData('spawnMs') as number | undefined) ?? now;
+      if (now - spawnMs > 3200) {
+        p.destroy();
+        return;
+      }
+      if (p.x < -100 || p.y < -100 || p.x > 1700 || p.y > 1300) {
+        p.destroy();
+      }
+    });
   }
 
   createNest(x: number, y: number) {
@@ -294,8 +347,23 @@ export class Level1 extends Scene {
   }
 
   handlePlayerDeath() {
-      // Respawn at last nest or start
-      const { resetPlayerToSpore } = useGameStore.getState();
+      const { loseLife, resetPlayerToSpore, resetLives, showTutorial, hideTutorial } = useGameStore.getState();
+      loseLife();
+      const lives = useGameStore.getState().player.lives;
+      if (lives <= 0) {
+        showTutorial('GAME OVER! Toque para tentar de novo.');
+        this.time.delayedCall(1200, () => {
+          hideTutorial();
+          resetLives();
+          resetPlayerToSpore();
+          this.scene.start('MainMenu');
+        });
+        return;
+      }
+
+      showTutorial(`Você morreu! Vidas restantes: ${lives}`);
+      this.time.delayedCall(1300, () => hideTutorial());
+
       resetPlayerToSpore();
       this.player.setPosition(this.startX, this.startY);
       this.player.setVelocity(0, 0);

@@ -1,6 +1,7 @@
 import { Scene } from 'phaser';
 import { Player } from '../entities/Player';
 import { Enemy, ENEMIES } from '../entities/Enemy';
+import { Hunter } from '../entities/Hunter';
 import { useGameStore } from '../../store/gameStore';
 import { playSound } from '../systems/Audio';
 
@@ -8,6 +9,8 @@ export class Level2 extends Scene {
   private player!: Player;
   private enemies!: Phaser.Physics.Arcade.Group;
   private walls!: Phaser.Physics.Arcade.StaticGroup;
+  private hunters!: Phaser.Physics.Arcade.Group;
+  private poison!: Phaser.Physics.Arcade.Group;
   private infectionText!: Phaser.GameObjects.Text;
   private infectionTarget: Enemy | null = null;
   private infectionStartMs = 0;
@@ -58,10 +61,29 @@ export class Level2 extends Scene {
     });
     this.spawnEnemies();
 
+    this.poison = this.physics.add.group();
+    this.hunters = this.physics.add.group();
+    this.spawnHunters();
+
     // 5. Collisions
     this.physics.add.collider(this.player, this.walls);
     this.physics.add.collider(this.enemies, this.walls);
     this.physics.add.collider(this.enemies, this.enemies);
+
+    this.physics.add.collider(this.hunters, this.walls);
+    this.physics.add.collider(this.hunters, this.hunters);
+    this.physics.add.overlap(this.player, this.hunters, (_p, h) => {
+      (h as Hunter).onContactDamage(this.time.now);
+    });
+
+    this.physics.add.collider(this.poison, this.walls, (p) => {
+      (p as Phaser.Physics.Arcade.Image).destroy();
+    });
+    this.physics.add.overlap(this.player, this.poison, (_p, proj) => {
+      (proj as Phaser.Physics.Arcade.Image).destroy();
+      const { player, updateHp } = useGameStore.getState();
+      updateHp(player.mode === 'host' ? -12 : -1);
+    });
 
     // 6. Tutorial Message
     useGameStore.getState().showTutorial("Fase 2: Formigueiro. Mesma regra: aproxime → E → espere a barra.");
@@ -129,6 +151,8 @@ export class Level2 extends Scene {
     this.prevInteractDown = input.interact;
 
     this.checkInfection(time, interactPressed);
+
+    this.cleanupPoison();
 
     if (this.infectionsDone >= this.infectionsRequired) {
       this.updateExitGuidance();
@@ -299,8 +323,53 @@ export class Level2 extends Scene {
     }
   }
 
+  private spawnHunters() {
+    const spawns = 3;
+    for (let i = 0; i < spawns; i++) {
+      const x = Phaser.Math.Between(500, 1800);
+      const y = Phaser.Math.Between(500, 1800);
+      const hunter = new Hunter(this, x, y, this.player, this.poison, {
+        speed: 160,
+        shootCooldownMs: 1000,
+        shootRange: 460,
+      });
+      this.hunters.add(hunter);
+    }
+  }
+
+  private cleanupPoison() {
+    const now = this.time.now;
+    this.poison.getChildren().forEach((child) => {
+      const p = child as Phaser.Physics.Arcade.Image;
+      const spawnMs = (p.getData('spawnMs') as number | undefined) ?? now;
+      if (now - spawnMs > 3200) {
+        p.destroy();
+        return;
+      }
+      if (p.x < -100 || p.y < -100 || p.x > 2100 || p.y > 2100) {
+        p.destroy();
+      }
+    });
+  }
+
   handlePlayerDeath() {
-    const { resetPlayerToSpore } = useGameStore.getState();
+    const { loseLife, resetPlayerToSpore, resetLives, showTutorial, hideTutorial } = useGameStore.getState();
+    loseLife();
+    const lives = useGameStore.getState().player.lives;
+    if (lives <= 0) {
+      showTutorial('GAME OVER! Toque para tentar de novo.');
+      this.time.delayedCall(1200, () => {
+        hideTutorial();
+        resetLives();
+        resetPlayerToSpore();
+        this.scene.start('MainMenu');
+      });
+      return;
+    }
+
+    showTutorial(`Você morreu! Vidas restantes: ${lives}`);
+    this.time.delayedCall(1300, () => hideTutorial());
+
     resetPlayerToSpore();
     this.player.setPosition(this.startX, this.startY); // Back to start of level
   }

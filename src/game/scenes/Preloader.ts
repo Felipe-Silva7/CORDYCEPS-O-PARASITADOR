@@ -9,6 +9,7 @@ export class Preloader extends Scene {
     // Generate textures programmatically
     this.createSporeTexture();
     this.createEnemyTextures();
+    this.createProjectileTextures();
     this.createEnvironmentTextures();
   }
 
@@ -42,6 +43,20 @@ export class Preloader extends Scene {
     graphics.fillStyle(0x00ff00); // Green tint overlay? No, we'll use tint in game
     graphics.fillRect(0, 0, 32, 32);
     // We will just use the enemy textures and tint them when possessed
+
+    graphics = this.make.graphics({ x: 0, y: 0 });
+    graphics.fillStyle(0x1e90ff);
+    graphics.fillRect(0, 0, 36, 36);
+    graphics.lineStyle(3, 0xffffff, 0.8);
+    graphics.strokeRect(2, 2, 32, 32);
+    graphics.generateTexture('hunter', 36, 36);
+  }
+
+  createProjectileTextures() {
+    const graphics = this.make.graphics({ x: 0, y: 0 });
+    graphics.fillStyle(0x66ff66);
+    graphics.fillCircle(6, 6, 6);
+    graphics.generateTexture('poison', 12, 12);
   }
 
   createEnvironmentTextures() {

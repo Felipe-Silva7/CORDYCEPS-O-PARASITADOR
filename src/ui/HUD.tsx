@@ -69,6 +69,9 @@ export const HUD: React.FC = () => {
         <div style={{ fontSize: '24px', color: '#ff0' }}>
           DNA: {evolution.dna}
         </div>
+        <div style={{ fontSize: '18px', color: '#fff', marginTop: '6px' }}>
+          Vidas: {player.lives}
+        </div>
         <div style={{ fontSize: '12px', opacity: 0.7 }}>
           Upgrades: {evolution.upgrades.length}
         </div>

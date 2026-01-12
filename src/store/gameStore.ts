@@ -19,6 +19,8 @@ export interface PlayerState {
   maxHp: number;
   fungalControl: number; // 0-100
   currentHost: HostStats | null;
+  lives: number;
+  maxLives: number;
 }
 
 export interface EvolutionState {
@@ -62,6 +64,8 @@ interface GameState {
   unlockLevel: (levelId: string) => void;
   addNest: (level: string, x: number, y: number) => void;
   resetPlayerToSpore: () => void;
+  loseLife: () => void;
+  resetLives: () => void;
   fullReset: () => void;
   setInput: (input: Partial<InputState>) => void;
   showTutorial: (message: string) => void;
@@ -74,6 +78,8 @@ const INITIAL_PLAYER_STATE: PlayerState = {
   maxHp: 1,
   fungalControl: 100,
   currentHost: null,
+  lives: 3,
+  maxLives: 3,
 };
 
 const INITIAL_EVOLUTION_STATE: EvolutionState = {
@@ -185,8 +191,34 @@ export const useGameStore = create<GameState>()(
         })),
 
       resetPlayerToSpore: () =>
-        set(() => ({
-          player: { ...INITIAL_PLAYER_STATE },
+        set((state) => ({
+          player: {
+            ...state.player,
+            mode: 'spore',
+            hp: 1,
+            maxHp: 1,
+            currentHost: null,
+            fungalControl: 100,
+          },
+        })),
+
+      loseLife: () =>
+        set((state) => {
+          const nextLives = Math.max(0, state.player.lives - 1);
+          return {
+            player: {
+              ...state.player,
+              lives: nextLives,
+            },
+          };
+        }),
+
+      resetLives: () =>
+        set((state) => ({
+          player: {
+            ...state.player,
+            lives: state.player.maxLives,
+          },
         })),
         
       setInput: (input) =>

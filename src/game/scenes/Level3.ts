@@ -1,6 +1,7 @@
 import { Scene } from 'phaser';
 import { Player } from '../entities/Player';
 import { Enemy, ENEMIES } from '../entities/Enemy';
+import { Hunter } from '../entities/Hunter';
 import { useGameStore } from '../../store/gameStore';
 import { playSound } from '../systems/Audio';
 
@@ -8,6 +9,8 @@ export class Level3 extends Scene {
   private player!: Player;
   private enemies!: Phaser.Physics.Arcade.Group;
   private walls!: Phaser.Physics.Arcade.StaticGroup;
+  private hunters!: Phaser.Physics.Arcade.Group;
+  private poison!: Phaser.Physics.Arcade.Group;
 
   private infectionText!: Phaser.GameObjects.Text;
   private infectionTarget: Enemy | null = null;
@@ -54,9 +57,28 @@ export class Level3 extends Scene {
     });
     this.spawnEnemies();
 
+    this.poison = this.physics.add.group();
+    this.hunters = this.physics.add.group();
+    this.spawnHunters();
+
     this.physics.add.collider(this.player, this.walls);
     this.physics.add.collider(this.enemies, this.walls);
     this.physics.add.collider(this.enemies, this.enemies);
+
+    this.physics.add.collider(this.hunters, this.walls);
+    this.physics.add.collider(this.hunters, this.hunters);
+    this.physics.add.overlap(this.player, this.hunters, (_p, h) => {
+      (h as Hunter).onContactDamage(this.time.now);
+    });
+
+    this.physics.add.collider(this.poison, this.walls, (p) => {
+      (p as Phaser.Physics.Arcade.Image).destroy();
+    });
+    this.physics.add.overlap(this.player, this.poison, (_p, proj) => {
+      (proj as Phaser.Physics.Arcade.Image).destroy();
+      const { player, updateHp } = useGameStore.getState();
+      updateHp(player.mode === 'host' ? -12 : -1);
+    });
 
     this.infectionText = this.add.text(0, 0, 'Aproxime-se de um inimigo para infectar', {
       fontSize: '16px',
@@ -109,6 +131,8 @@ export class Level3 extends Scene {
       .setVisible(false);
 
     useGameStore.getState().showTutorial('Fase 3: infecte uma ARANHA para estabilizar o controle e liberar o final.');
+
+    this.events.on('player-died', this.handlePlayerDeath, this);
   }
 
   update(time: number, delta: number) {
@@ -121,6 +145,8 @@ export class Level3 extends Scene {
     this.prevInteractDown = input.interact;
 
     this.checkInfection(time, interactPressed);
+
+    this.cleanupPoison();
 
     if (this.objectiveDone) {
       this.updateExitGuidance();
@@ -155,6 +181,35 @@ export class Level3 extends Scene {
       const y = Phaser.Math.Between(300, 1100);
       this.enemies.add(new Enemy(this, x, y, ENEMIES.SPIDER));
     }
+  }
+
+  private spawnHunters() {
+    const spawns = 4;
+    for (let i = 0; i < spawns; i++) {
+      const x = Phaser.Math.Between(700, 2200);
+      const y = Phaser.Math.Between(240, 1300);
+      const hunter = new Hunter(this, x, y, this.player, this.poison, {
+        speed: 175,
+        shootCooldownMs: 950,
+        shootRange: 480,
+      });
+      this.hunters.add(hunter);
+    }
+  }
+
+  private cleanupPoison() {
+    const now = this.time.now;
+    this.poison.getChildren().forEach((child) => {
+      const p = child as Phaser.Physics.Arcade.Image;
+      const spawnMs = (p.getData('spawnMs') as number | undefined) ?? now;
+      if (now - spawnMs > 3200) {
+        p.destroy();
+        return;
+      }
+      if (p.x < -100 || p.y < -100 || p.x > 2500 || p.y > 1700) {
+        p.destroy();
+      }
+    });
   }
 
   private checkInfection(timeMs: number, interactPressed: boolean) {
@@ -272,5 +327,27 @@ export class Level3 extends Scene {
     const arrowY = y;
     const angle = Math.atan2(this.exitY - this.player.y, this.exitX - this.player.x);
     this.exitGuideArrow.setPosition(arrowX, arrowY).setRotation(angle).setVisible(true);
+  }
+
+  private handlePlayerDeath() {
+    const { loseLife, resetPlayerToSpore, resetLives, showTutorial, hideTutorial } = useGameStore.getState();
+    loseLife();
+    const lives = useGameStore.getState().player.lives;
+    if (lives <= 0) {
+      showTutorial('GAME OVER! Toque para tentar de novo.');
+      this.time.delayedCall(1200, () => {
+        hideTutorial();
+        resetLives();
+        resetPlayerToSpore();
+        this.scene.start('MainMenu');
+      });
+      return;
+    }
+
+    showTutorial(`Você morreu! Vidas restantes: ${lives}`);
+    this.time.delayedCall(1300, () => hideTutorial());
+    resetPlayerToSpore();
+    this.player.setPosition(this.startX, this.startY);
+    this.player.setVelocity(0, 0);
   }
 }
