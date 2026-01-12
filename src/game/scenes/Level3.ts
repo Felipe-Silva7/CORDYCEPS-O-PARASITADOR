@@ -32,6 +32,7 @@ export class Level3 extends Scene {
   private exitGuideArrow!: Phaser.GameObjects.Triangle;
   private startX = 260;
   private startY = 1320;
+  private failingRun = false;
 
   constructor() {
     super('Level3');
@@ -130,9 +131,10 @@ export class Level3 extends Scene {
       .setDepth(131)
       .setVisible(false);
 
-    useGameStore.getState().showTutorial('Fase 3: infecte uma ARANHA para estabilizar o controle e liberar o final.');
+    useGameStore.getState().showTutorial('Fase 3: infecte alguém e corra para o FINAL antes do controle zerar.');
 
     this.events.on('player-died', this.handlePlayerDeath, this);
+    this.events.on('host-expired', this.handleHostExpired, this);
   }
 
   update(time: number, delta: number) {
@@ -149,7 +151,13 @@ export class Level3 extends Scene {
     this.cleanupPoison();
 
     if (this.objectiveDone) {
-      this.updateExitGuidance();
+      const { player: p } = useGameStore.getState();
+      if (p.mode === 'host') {
+        this.updateExitGuidance();
+      } else {
+        this.exitGuideText.setVisible(false);
+        this.exitGuideArrow.setVisible(false);
+      }
     }
   }
 
@@ -189,9 +197,7 @@ export class Level3 extends Scene {
       const x = Phaser.Math.Between(700, 2200);
       const y = Phaser.Math.Between(240, 1300);
       const hunter = new Hunter(this, x, y, this.player, this.poison, {
-        speed: 175,
-        shootCooldownMs: 950,
-        shootRange: 480,
+        speed: 135,
       });
       this.hunters.add(hunter);
     }
@@ -293,7 +299,9 @@ export class Level3 extends Scene {
     enemy.destroy();
     this.cameras.main.shake(130, 0.01);
 
-    if (!this.objectiveDone && (enemy.stats.textureKey ?? enemy.stats.type).toLowerCase() === 'spider') {
+    this.player.grantSpeedBoost(4000, 1.3);
+
+    if (!this.objectiveDone) {
       this.objectiveDone = true;
       this.updateObjectiveText();
       this.unlockExit();
@@ -305,7 +313,7 @@ export class Level3 extends Scene {
     const y = Math.max(60, Math.floor(this.scale.height * 0.18));
     this.objectiveText
       .setPosition(x, y)
-      .setText(this.objectiveDone ? 'Objetivo: concluído! Vá para o FINAL.' : 'Objetivo: infectar 1 ARANHA');
+      .setText(this.objectiveDone ? 'Objetivo: concluído! Vá para o FINAL.' : 'Objetivo: infectar 1 inimigo');
   }
 
   private unlockExit() {
@@ -349,5 +357,17 @@ export class Level3 extends Scene {
     resetPlayerToSpore();
     this.player.setPosition(this.startX, this.startY);
     this.player.setVelocity(0, 0);
+  }
+
+  private handleHostExpired() {
+    if (this.failingRun) return;
+    this.failingRun = true;
+    const { showTutorial, hideTutorial, fullReset } = useGameStore.getState();
+    showTutorial('Controle acabou! Você perdeu a partida. Voltando ao começo...');
+    this.time.delayedCall(900, () => {
+      hideTutorial();
+      fullReset();
+      this.scene.start('MainMenu');
+    });
   }
 }

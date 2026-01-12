@@ -37,7 +37,7 @@ export class Enemy extends Phaser.Physics.Arcade.Sprite {
   wander() {
     if (!this.active) return;
     
-    const speed = this.stats.speed * 20;
+    const speed = this.stats.speed * 12;
     const dirX = Phaser.Math.Between(-1, 1);
     const dirY = Phaser.Math.Between(-1, 1);
     

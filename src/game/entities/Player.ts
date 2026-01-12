@@ -3,6 +3,9 @@ import { useGameStore } from '../../store/gameStore';
 
 export class Player extends Phaser.Physics.Arcade.Sprite {
   private keyE: Phaser.Input.Keyboard.Key;
+  private hostExpiredEmitted = false;
+  private speedBoostUntilMs = 0;
+  private speedBoostMultiplier = 1;
   
   constructor(scene: Phaser.Scene, x: number, y: number) {
     super(scene, x, y, 'spore');
@@ -33,6 +36,11 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
       speed = 100; // Spore speed
     }
 
+    const now = this.scene.time.now;
+    if (now < this.speedBoostUntilMs) {
+      speed = speed * this.speedBoostMultiplier;
+    }
+
     // WASD Movement + Virtual Input
     const keys = this.scene.input.keyboard!.addKeys('W,A,S,D') as any;
 
@@ -56,24 +64,22 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
     if (player.mode === 'spore') {
       this.setTexture('spore');
       this.setTint(0xffffff);
+      this.hostExpiredEmitted = false;
     } else if (player.mode === 'host' && player.currentHost) {
       const hostTexture = (player.currentHost.textureKey ?? player.currentHost.type).toLowerCase();
       this.setTexture(hostTexture);
       this.setTint(0x00ff00); // Infected tint
       
       // Decay control
-      // Decay approx 100% over 60 seconds? Or faster?
-      // Let's say 1% per second for now.
-      // Delta is ms.
-      const decayRate = 0.005; // per ms -> 5 per second. Too fast? 
-      // User said "Decay with time".
-      updateFungalControl(-(decayRate * delta / 10)); // 0.5 per second
-      
+      const decayPerSecond = 4.0;
+      updateFungalControl(-(decayPerSecond * (delta / 1000)));
+
       if (player.fungalControl <= 0) {
-        // Die / Burst
-        setPlayerMode('spore');
-        // Spawn spore at current location
-        // We handle this by just resetting texture/mode, but maybe we want an effect
+        if (!this.hostExpiredEmitted) {
+          this.hostExpiredEmitted = true;
+          this.scene.events.emit('host-expired');
+        }
+        return;
       }
     }
 
@@ -93,5 +99,11 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
   
   public get infectionKey() {
       return this.keyE;
+  }
+
+  public grantSpeedBoost(durationMs: number, multiplier: number) {
+    const now = this.scene.time.now;
+    this.speedBoostMultiplier = Math.max(1, multiplier);
+    this.speedBoostUntilMs = Math.max(this.speedBoostUntilMs, now + Math.max(0, durationMs));
   }
 }

@@ -28,6 +28,7 @@ export class Level1 extends Scene {
   private exitGuideArrow!: Phaser.GameObjects.Triangle;
   private startX = 220;
   private startY = 260;
+  private failingRun = false;
 
   constructor() {
     super('Level1');
@@ -79,6 +80,7 @@ export class Level1 extends Scene {
     }).setOrigin(0.5).setDepth(60);
     this.exitZone = this.add.zone(this.exitX, this.exitY, 100, 100);
     this.physics.add.existing(this.exitZone, true);
+    (this.exitZone.body as Phaser.Physics.Arcade.StaticBody).enable = false;
 
     // 6. Collisions
     this.physics.add.collider(this.player, this.nests, this.onNestTouch, undefined, this);
@@ -135,6 +137,7 @@ export class Level1 extends Scene {
     
     // Listen for player death
     this.events.on('player-died', this.handlePlayerDeath, this);
+    this.events.on('host-expired', this.handleHostExpired, this);
     
     // 8. Tutorial
     showTutorial("Você é um ESporo. Objetivo: achar um hospedeiro e infectar para ganhar DNA.");
@@ -163,7 +166,13 @@ export class Level1 extends Scene {
     this.cleanupPoison();
 
     if (this.hasInfectedOnce) {
-      this.updateExitGuidance();
+      const { player: p } = useGameStore.getState();
+      if (p.mode === 'host') {
+        this.updateExitGuidance();
+      } else {
+        this.exitGuideText.setVisible(false);
+        this.exitGuideArrow.setVisible(false);
+      }
     }
   }
 
@@ -191,9 +200,7 @@ export class Level1 extends Scene {
       const x = Phaser.Math.Between(420, 1500);
       const y = Phaser.Math.Between(260, 1100);
       const hunter = new Hunter(this, x, y, this.player, this.poison, {
-        speed: 140,
-        shootCooldownMs: 1200,
-        shootRange: 420,
+        speed: 110,
       });
       this.hunters.add(hunter);
     }
@@ -321,11 +328,26 @@ export class Level1 extends Scene {
     // 3. Visuals
     this.cameras.main.shake(100, 0.01);
 
+    this.player.grantSpeedBoost(4000, 1.3);
+
     if (!this.hasInfectedOnce) {
       this.hasInfectedOnce = true;
+      (this.exitZone.body as Phaser.Physics.Arcade.StaticBody).enable = true;
       const { showTutorial } = useGameStore.getState();
       showTutorial('Boa! Agora siga a seta até a SAÍDA para ir à Fase 2.');
     }
+  }
+
+  private handleHostExpired() {
+    if (this.failingRun) return;
+    this.failingRun = true;
+    const { showTutorial, hideTutorial, fullReset } = useGameStore.getState();
+    showTutorial('Controle acabou! Você perdeu a partida. Voltando ao começo...');
+    this.time.delayedCall(900, () => {
+      hideTutorial();
+      fullReset();
+      this.scene.start('MainMenu');
+    });
   }
 
   private updateExitGuidance() {

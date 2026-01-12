@@ -21,7 +21,7 @@ export class Level2 extends Scene {
   private prevInteractDown = false;
   private prevKeyEDown = false;
   private infectionsDone = 0;
-  private readonly infectionsRequired = 3;
+  private readonly infectionsRequired = 1;
   private objectiveText!: Phaser.GameObjects.Text;
   private exitX = 1900;
   private exitY = 1900;
@@ -31,6 +31,7 @@ export class Level2 extends Scene {
   private exitGuideArrow!: Phaser.GameObjects.Triangle;
   private startX = 220;
   private startY = 260;
+  private failingRun = false;
 
   constructor() {
     super('Level2');
@@ -95,6 +96,7 @@ export class Level2 extends Scene {
     
     // Listen for player death
     this.events.on('player-died', this.handlePlayerDeath, this);
+    this.events.on('host-expired', this.handleHostExpired, this);
 
     this.infectionText = this.add.text(0, 0, 'Aproxime-se: E para Infectar', {
       fontSize: '16px',
@@ -155,7 +157,13 @@ export class Level2 extends Scene {
     this.cleanupPoison();
 
     if (this.infectionsDone >= this.infectionsRequired) {
-      this.updateExitGuidance();
+      const { player: p } = useGameStore.getState();
+      if (p.mode === 'host') {
+        this.updateExitGuidance();
+      } else {
+        this.exitGuideText.setVisible(false);
+        this.exitGuideArrow.setVisible(false);
+      }
     }
   }
 
@@ -244,6 +252,8 @@ export class Level2 extends Scene {
     enemy.destroy();
     this.cameras.main.shake(120, 0.01);
 
+    this.player.grantSpeedBoost(4000, 1.3);
+
     if (this.infectionsDone < this.infectionsRequired) {
       this.infectionsDone += 1;
       this.updateObjectiveText();
@@ -253,12 +263,24 @@ export class Level2 extends Scene {
     }
   }
 
+  private handleHostExpired() {
+    if (this.failingRun) return;
+    this.failingRun = true;
+    const { showTutorial, hideTutorial, fullReset } = useGameStore.getState();
+    showTutorial('Controle acabou! Você perdeu a partida. Voltando ao começo...');
+    this.time.delayedCall(900, () => {
+      hideTutorial();
+      fullReset();
+      this.scene.start('MainMenu');
+    });
+  }
+
   private updateObjectiveText() {
     const x = Math.max(14, Math.floor(this.scale.width * 0.10));
     const y = Math.max(60, Math.floor(this.scale.height * 0.18));
     this.objectiveText
       .setPosition(x, y)
-      .setText(`Objetivo: infectar ${this.infectionsRequired} inimigos\nProgresso: ${this.infectionsDone}/${this.infectionsRequired}`);
+      .setText(`Objetivo: infectar ${this.infectionsRequired} inimigo e correr para a SAÍDA\nProgresso: ${this.infectionsDone}/${this.infectionsRequired}`);
   }
 
   private unlockExitToLevel3() {
@@ -329,9 +351,7 @@ export class Level2 extends Scene {
       const x = Phaser.Math.Between(500, 1800);
       const y = Phaser.Math.Between(500, 1800);
       const hunter = new Hunter(this, x, y, this.player, this.poison, {
-        speed: 160,
-        shootCooldownMs: 1000,
-        shootRange: 460,
+        speed: 120,
       });
       this.hunters.add(hunter);
     }

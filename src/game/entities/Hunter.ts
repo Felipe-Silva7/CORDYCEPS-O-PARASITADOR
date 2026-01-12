@@ -14,11 +14,11 @@ type HunterConfig = {
 };
 
 const DEFAULT_CONFIG: HunterConfig = {
-  speed: 140,
+  speed: 120,
   chaseRange: 520,
-  shootRange: 420,
-  shootCooldownMs: 1100,
-  projectileSpeed: 340,
+  shootRange: 0,
+  shootCooldownMs: 999999,
+  projectileSpeed: 0,
   contactDamageHost: 18,
   contactDamageSpore: 1,
   poisonDamageHost: 12,
@@ -58,7 +58,7 @@ export class Hunter extends Phaser.Physics.Arcade.Sprite {
 
     const dist = Phaser.Math.Distance.Between(this.x, this.y, this.player.x, this.player.y);
     const inChase = dist <= this.config.chaseRange;
-    const inShoot = dist <= this.config.shootRange;
+    const inShoot = this.config.shootRange > 0 && dist <= this.config.shootRange;
 
     if (inChase) {
       this.scene.physics.moveToObject(this, this.player, this.config.speed);
@@ -101,6 +101,7 @@ export class Hunter extends Phaser.Physics.Arcade.Sprite {
   }
 
   private shootPoison() {
+    if (this.config.shootRange <= 0) return;
     const angle = Phaser.Math.Angle.Between(this.x, this.y, this.player.x, this.player.y);
     const vx = Math.cos(angle) * this.config.projectileSpeed;
     const vy = Math.sin(angle) * this.config.projectileSpeed;
@@ -112,4 +113,3 @@ export class Hunter extends Phaser.Physics.Arcade.Sprite {
     this.poisonGroup.add(p);
   }
 }
-
