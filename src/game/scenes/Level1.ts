@@ -9,6 +9,8 @@ export class Level1 extends Scene {
   private enemies!: Phaser.Physics.Arcade.Group;
   private nests!: Phaser.Physics.Arcade.StaticGroup;
   private exitZone!: Phaser.GameObjects.Zone;
+  private exitX = 1500;
+  private exitY = 1100;
   private infectionText!: Phaser.GameObjects.Text;
   private infectionTarget: Enemy | null = null;
   private infectionStartMs = 0;
@@ -18,6 +20,9 @@ export class Level1 extends Scene {
   private infectionBarLabel!: Phaser.GameObjects.Text;
   private prevInteractDown = false;
   private prevKeyEDown = false;
+  private hasInfectedOnce = false;
+  private exitGuideText!: Phaser.GameObjects.Text;
+  private exitGuideArrow!: Phaser.GameObjects.Triangle;
 
   constructor() {
     super('Level1');
@@ -39,8 +44,12 @@ export class Level1 extends Scene {
     this.player = new Player(this, 100, 100);
     
     // Camera follow
-    this.cameras.main.startFollow(this.player, true, 0.1, 0.1);
+    this.cameras.main.startFollow(this.player, true, 0.1, 0.1, -Math.round(this.scale.width * 0.18), 0);
     this.cameras.main.setBounds(0, 0, 1600, 1200);
+
+    this.scale.on('resize', (gameSize: Phaser.Structs.Size) => {
+      this.cameras.main.startFollow(this.player, true, 0.1, 0.1, -Math.round(gameSize.width * 0.18), 0);
+    });
 
     // 4. Spawn Enemies
     this.enemies = this.physics.add.group({
@@ -52,16 +61,14 @@ export class Level1 extends Scene {
 
     // 5. Exit Zone (To Level 2)
     // Placed at bottom right
-    const exitX = 1500;
-    const exitY = 1100;
-    this.add.rectangle(exitX, exitY, 100, 100, 0x0000ff, 0.3); // Visual marker
-    this.add.text(exitX, exitY - 70, 'SAÍDA → Fase 2', {
+    this.add.rectangle(this.exitX, this.exitY, 100, 100, 0x0000ff, 0.3); // Visual marker
+    this.add.text(this.exitX, this.exitY - 70, 'SAÍDA → Fase 2', {
       fontSize: '14px',
       color: '#ffffff',
       backgroundColor: 'rgba(0,0,0,0.6)',
       padding: { x: 8, y: 4 },
     }).setOrigin(0.5).setDepth(60);
-    this.exitZone = this.add.zone(exitX, exitY, 100, 100);
+    this.exitZone = this.add.zone(this.exitX, this.exitY, 100, 100);
     this.physics.add.existing(this.exitZone, true);
 
     // 6. Collisions
@@ -72,21 +79,35 @@ export class Level1 extends Scene {
     this.physics.add.overlap(this.player, this.exitZone, this.onExitReach, undefined, this);
 
     // 7. UI / Feedback
-    this.infectionText = this.add.text(0, 0, 'Aproxime-se: E para Infectar', {
+    this.infectionText = this.add.text(0, 0, 'Aproxime-se de um inimigo para infectar', {
       fontSize: '16px',
       color: '#ffffff',
       backgroundColor: '#000000'
-    }).setVisible(false).setDepth(100);
+    }).setVisible(false).setDepth(100).setScrollFactor(0);
 
-    this.infectionBarBg = this.add.rectangle(0, 0, 120, 14, 0x000000, 0.7).setVisible(false).setDepth(110);
+    this.infectionBarBg = this.add.rectangle(0, 0, 120, 14, 0x000000, 0.7).setVisible(false).setDepth(110).setScrollFactor(0);
     this.infectionBarBg.setStrokeStyle(1, 0xffffff, 0.8);
-    this.infectionBarFill = this.add.rectangle(0, 0, 0, 10, 0x00ff00, 0.9).setVisible(false).setDepth(111);
+    this.infectionBarFill = this.add.rectangle(0, 0, 0, 10, 0x00ff00, 0.9).setVisible(false).setDepth(111).setScrollFactor(0);
     this.infectionBarLabel = this.add.text(0, 0, 'Infectando...', {
       fontSize: '12px',
       color: '#ffffff',
       backgroundColor: 'rgba(0,0,0,0.4)',
       padding: { x: 6, y: 2 },
-    }).setOrigin(0.5).setVisible(false).setDepth(112);
+    }).setOrigin(0.5).setVisible(false).setDepth(112).setScrollFactor(0);
+
+    this.exitGuideText = this.add.text(0, 0, '', {
+      fontSize: '14px',
+      color: '#ffffff',
+      backgroundColor: 'rgba(0,0,0,0.6)',
+      padding: { x: 10, y: 6 },
+      wordWrap: { width: 320 },
+    }).setOrigin(0, 0.5).setScrollFactor(0).setDepth(130).setVisible(false);
+
+    this.exitGuideArrow = this.add.triangle(0, 0, 0, 14, 34, 0, 34, 28, 0x00aaff, 0.9)
+      .setOrigin(0.5)
+      .setScrollFactor(0)
+      .setDepth(131)
+      .setVisible(false);
     
     // Listen for player death
     this.events.on('player-died', this.handlePlayerDeath, this);
@@ -118,6 +139,10 @@ export class Level1 extends Scene {
     } else {
       this.infectionText.setVisible(false);
       this.cancelInfection();
+    }
+
+    if (this.hasInfectedOnce) {
+      this.updateExitGuidance();
     }
   }
 
@@ -162,10 +187,13 @@ export class Level1 extends Scene {
       this.cancelInfection();
     }
 
+    const promptX = Math.max(16, Math.floor(this.scale.width * 0.12));
+    const promptY = Math.max(130, Math.floor(this.scale.height * 0.55));
+
     if (this.infectionTarget) {
       const t = this.infectionTarget;
       const progress = Phaser.Math.Clamp((timeMs - this.infectionStartMs) / this.infectionDurationMs, 0, 1);
-      this.updateInfectionUi(t.x, t.y - 60, progress);
+      this.updateInfectionUi(promptX + 160, promptY + 22, progress);
 
       if (progress >= 1) {
         this.infectEnemy(t);
@@ -194,16 +222,17 @@ export class Level1 extends Scene {
     }
 
     const enemy = nearestEnemy as Enemy;
+    const name = enemy.stats.displayName ?? enemy.stats.type;
     this.infectionText
-      .setText('Toque/Pressione E: Infectar (2s)')
-      .setPosition(enemy.x - 70, enemy.y - 60)
+      .setText(`Alvo: ${name}  |  Toque/Pressione E para iniciar (2s)`) 
+      .setPosition(promptX, promptY)
       .setVisible(true);
 
     if (interactPressed) {
       this.infectionTarget = enemy;
       this.infectionStartMs = timeMs;
       this.infectionText.setVisible(false);
-      this.updateInfectionUi(enemy.x, enemy.y - 60, 0);
+      this.updateInfectionUi(promptX + 160, promptY + 22, 0);
     }
   }
 
@@ -239,6 +268,30 @@ export class Level1 extends Scene {
 
     // 3. Visuals
     this.cameras.main.shake(100, 0.01);
+
+    if (!this.hasInfectedOnce) {
+      this.hasInfectedOnce = true;
+      const { showTutorial } = useGameStore.getState();
+      showTutorial('Boa! Agora siga a seta até a SAÍDA para ir à Fase 2.');
+    }
+  }
+
+  private updateExitGuidance() {
+    const x = Math.max(14, Math.floor(this.scale.width * 0.10));
+    const y = Math.max(90, Math.floor(this.scale.height * 0.35));
+    const dist = Math.floor(Phaser.Math.Distance.Between(this.player.x, this.player.y, this.exitX, this.exitY));
+    this.exitGuideText
+      .setText(`Siga para a SAÍDA (Fase 2)\nDistância: ${dist}`)
+      .setPosition(x, y)
+      .setVisible(true);
+
+    const arrowX = x + 300;
+    const arrowY = y;
+    const angle = Math.atan2(this.exitY - this.player.y, this.exitX - this.player.x);
+    this.exitGuideArrow
+      .setPosition(arrowX, arrowY)
+      .setRotation(angle)
+      .setVisible(true);
   }
 
   handlePlayerDeath() {

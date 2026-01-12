@@ -1,0 +1,278 @@
+import { Scene } from 'phaser';
+import { Player } from '../entities/Player';
+import { Enemy, ENEMIES } from '../entities/Enemy';
+import { useGameStore } from '../../store/gameStore';
+import { playSound } from '../systems/Audio';
+
+export class Level3 extends Scene {
+  private player!: Player;
+  private enemies!: Phaser.Physics.Arcade.Group;
+  private walls!: Phaser.Physics.Arcade.StaticGroup;
+
+  private infectionText!: Phaser.GameObjects.Text;
+  private infectionTarget: Enemy | null = null;
+  private infectionStartMs = 0;
+  private readonly infectionDurationMs = 2800;
+  private infectionBarBg!: Phaser.GameObjects.Rectangle;
+  private infectionBarFill!: Phaser.GameObjects.Rectangle;
+  private infectionBarLabel!: Phaser.GameObjects.Text;
+  private prevInteractDown = false;
+  private prevKeyEDown = false;
+
+  private objectiveDone = false;
+  private objectiveText!: Phaser.GameObjects.Text;
+  private exitX = 2100;
+  private exitY = 200;
+  private exitZone!: Phaser.GameObjects.Zone;
+  private exitMarker!: Phaser.GameObjects.Rectangle;
+  private exitGuideText!: Phaser.GameObjects.Text;
+  private exitGuideArrow!: Phaser.GameObjects.Triangle;
+
+  constructor() {
+    super('Level3');
+  }
+
+  create() {
+    this.physics.world.setBounds(0, 0, 2400, 1600);
+    this.add.grid(1200, 800, 2400, 1600, 32, 32, 0x223322).setAltFillStyle(0x182418);
+
+    this.walls = this.physics.add.staticGroup();
+    this.createArena();
+
+    this.player = new Player(this, 200, 1400);
+    this.cameras.main.startFollow(this.player, true, 0.1, 0.1, -Math.round(this.scale.width * 0.18), 0);
+    this.cameras.main.setBounds(0, 0, 2400, 1600);
+    this.scale.on('resize', (gameSize: Phaser.Structs.Size) => {
+      this.cameras.main.startFollow(this.player, true, 0.1, 0.1, -Math.round(gameSize.width * 0.18), 0);
+    });
+
+    this.enemies = this.physics.add.group({
+      classType: Enemy,
+      runChildUpdate: true,
+    });
+    this.spawnEnemies();
+
+    this.physics.add.collider(this.player, this.walls);
+    this.physics.add.collider(this.enemies, this.walls);
+    this.physics.add.collider(this.enemies, this.enemies);
+
+    this.infectionText = this.add.text(0, 0, 'Aproxime-se de um inimigo para infectar', {
+      fontSize: '16px',
+      color: '#ffffff',
+      backgroundColor: '#000000',
+    }).setVisible(false).setDepth(100).setScrollFactor(0);
+
+    this.infectionBarBg = this.add.rectangle(0, 0, 120, 14, 0x000000, 0.7).setVisible(false).setDepth(110).setScrollFactor(0);
+    this.infectionBarBg.setStrokeStyle(1, 0xffffff, 0.8);
+    this.infectionBarFill = this.add.rectangle(0, 0, 0, 10, 0x00ff00, 0.9).setVisible(false).setDepth(111).setScrollFactor(0);
+    this.infectionBarLabel = this.add.text(0, 0, 'Infectando...', {
+      fontSize: '12px',
+      color: '#ffffff',
+      backgroundColor: 'rgba(0,0,0,0.4)',
+      padding: { x: 6, y: 2 },
+    }).setOrigin(0.5).setVisible(false).setDepth(112).setScrollFactor(0);
+
+    this.objectiveText = this.add.text(0, 0, '', {
+      fontSize: '14px',
+      color: '#ffffff',
+      backgroundColor: 'rgba(0,0,0,0.65)',
+      padding: { x: 10, y: 6 },
+      wordWrap: { width: 380 },
+    }).setScrollFactor(0).setDepth(120);
+    this.updateObjectiveText();
+
+    this.exitMarker = this.add.rectangle(this.exitX, this.exitY, 120, 120, 0xffee00, 0.25).setVisible(false);
+    this.exitZone = this.add.zone(this.exitX, this.exitY, 120, 120).setVisible(false);
+    this.physics.add.existing(this.exitZone, true);
+    (this.exitZone.body as Phaser.Physics.Arcade.StaticBody).enable = false;
+    this.physics.add.overlap(this.player, this.exitZone, () => this.scene.start('MainMenu'), undefined, this);
+    this.add.text(this.exitX, this.exitY - 80, 'FIM', {
+      fontSize: '18px',
+      color: '#ffffff',
+      backgroundColor: 'rgba(0,0,0,0.6)',
+      padding: { x: 10, y: 6 },
+    }).setOrigin(0.5).setDepth(60).setVisible(false);
+
+    this.exitGuideText = this.add.text(0, 0, '', {
+      fontSize: '14px',
+      color: '#ffffff',
+      backgroundColor: 'rgba(0,0,0,0.6)',
+      padding: { x: 10, y: 6 },
+      wordWrap: { width: 320 },
+    }).setOrigin(0, 0.5).setScrollFactor(0).setDepth(130).setVisible(false);
+    this.exitGuideArrow = this.add.triangle(0, 0, 0, 14, 34, 0, 34, 28, 0xffee00, 0.95)
+      .setOrigin(0.5)
+      .setScrollFactor(0)
+      .setDepth(131)
+      .setVisible(false);
+
+    useGameStore.getState().showTutorial('Fase 3: infecte uma ARANHA para estabilizar o controle e liberar o final.');
+  }
+
+  update(time: number, delta: number) {
+    this.player.update(time, delta);
+
+    const { player: playerState, input } = useGameStore.getState();
+    const keyDown = this.player.infectionKey.isDown;
+    const interactPressed = (keyDown && !this.prevKeyEDown) || (input.interact && !this.prevInteractDown);
+    this.prevKeyEDown = keyDown;
+    this.prevInteractDown = input.interact;
+
+    if (playerState.mode === 'spore') {
+      this.checkInfection(time, interactPressed);
+    } else {
+      this.infectionText.setVisible(false);
+      this.cancelInfection();
+    }
+
+    if (this.objectiveDone) {
+      this.updateExitGuidance();
+    }
+  }
+
+  private createArena() {
+    for (let x = 0; x < 2400; x += 32) {
+      this.walls.create(x, 0, 'wall').setOrigin(0).refreshBody();
+      this.walls.create(x, 1568, 'wall').setOrigin(0).refreshBody();
+    }
+    for (let y = 0; y < 1600; y += 32) {
+      this.walls.create(0, y, 'wall').setOrigin(0).refreshBody();
+      this.walls.create(2368, y, 'wall').setOrigin(0).refreshBody();
+    }
+    for (let i = 0; i < 26; i++) {
+      const x = Phaser.Math.Between(260, 2140);
+      const y = Phaser.Math.Between(220, 1380);
+      this.walls.create(x, y, 'wall').setScale(2).refreshBody();
+    }
+  }
+
+  private spawnEnemies() {
+    for (let i = 0; i < 10; i++) {
+      const x = Phaser.Math.Between(400, 2200);
+      const y = Phaser.Math.Between(300, 1300);
+      this.enemies.add(new Enemy(this, x, y, ENEMIES.ANT));
+    }
+
+    for (let i = 0; i < 6; i++) {
+      const x = Phaser.Math.Between(600, 2200);
+      const y = Phaser.Math.Between(300, 1100);
+      this.enemies.add(new Enemy(this, x, y, ENEMIES.SPIDER));
+    }
+  }
+
+  private checkInfection(timeMs: number, interactPressed: boolean) {
+    const range = 90;
+    const promptX = Math.max(16, Math.floor(this.scale.width * 0.12));
+    const promptY = Math.max(130, Math.floor(this.scale.height * 0.55));
+
+    if (this.infectionTarget && (!this.infectionTarget.active || Phaser.Math.Distance.Between(this.player.x, this.player.y, this.infectionTarget.x, this.infectionTarget.y) > range)) {
+      this.cancelInfection();
+    }
+
+    if (this.infectionTarget) {
+      const progress = Phaser.Math.Clamp((timeMs - this.infectionStartMs) / this.infectionDurationMs, 0, 1);
+      this.updateInfectionUi(promptX + 160, promptY + 22, progress);
+      if (progress >= 1) {
+        this.infectEnemy(this.infectionTarget);
+        this.cancelInfection();
+      }
+      return;
+    }
+
+    let nearestEnemy: Enemy | null = null;
+    let nearestDist = Number.POSITIVE_INFINITY;
+    this.enemies.getChildren().forEach((child) => {
+      const enemy = child as Enemy;
+      if (!enemy.active) return;
+      const dist = Phaser.Math.Distance.Between(this.player.x, this.player.y, enemy.x, enemy.y);
+      if (dist <= range && dist < nearestDist) {
+        nearestEnemy = enemy;
+        nearestDist = dist;
+      }
+    });
+
+    if (!nearestEnemy) {
+      this.infectionText.setVisible(false);
+      this.setInfectionUiVisible(false);
+      return;
+    }
+
+    const enemy = nearestEnemy as Enemy;
+    const name = enemy.stats.displayName ?? enemy.stats.type;
+    this.infectionText
+      .setText(`Alvo: ${name}  |  Toque/Pressione E para iniciar (2.8s)`)
+      .setPosition(promptX, promptY)
+      .setVisible(true);
+
+    if (interactPressed) {
+      this.infectionTarget = enemy;
+      this.infectionStartMs = timeMs;
+      this.infectionText.setVisible(false);
+      this.updateInfectionUi(promptX + 160, promptY + 22, 0);
+    }
+  }
+
+  private updateInfectionUi(x: number, y: number, progress: number) {
+    const fullWidth = 120;
+    const fillWidth = Math.max(0, Math.floor(fullWidth * progress));
+    this.infectionBarBg.setPosition(x, y).setVisible(true);
+    this.infectionBarFill.setPosition(x - fullWidth / 2 + fillWidth / 2, y).setSize(fillWidth, 10).setVisible(true);
+    this.infectionBarLabel.setPosition(x, y - 18).setVisible(true);
+  }
+
+  private setInfectionUiVisible(visible: boolean) {
+    this.infectionBarBg.setVisible(visible);
+    this.infectionBarFill.setVisible(visible);
+    this.infectionBarLabel.setVisible(visible);
+  }
+
+  private cancelInfection() {
+    this.infectionTarget = null;
+    this.setInfectionUiVisible(false);
+  }
+
+  private infectEnemy(enemy: Enemy) {
+    const { setPlayerMode, addDna } = useGameStore.getState();
+    setPlayerMode('host', enemy.stats);
+    addDna(1);
+    playSound('infect');
+    enemy.destroy();
+    this.cameras.main.shake(130, 0.01);
+
+    if (!this.objectiveDone && (enemy.stats.textureKey ?? enemy.stats.type).toLowerCase() === 'spider') {
+      this.objectiveDone = true;
+      this.updateObjectiveText();
+      this.unlockExit();
+    }
+  }
+
+  private updateObjectiveText() {
+    const x = Math.max(14, Math.floor(this.scale.width * 0.10));
+    const y = Math.max(60, Math.floor(this.scale.height * 0.18));
+    this.objectiveText
+      .setPosition(x, y)
+      .setText(this.objectiveDone ? 'Objetivo: concluído! Vá para o FINAL.' : 'Objetivo: infectar 1 ARANHA');
+  }
+
+  private unlockExit() {
+    this.exitMarker.setVisible(true);
+    this.exitZone.setVisible(true);
+    (this.exitZone.body as Phaser.Physics.Arcade.StaticBody).enable = true;
+    useGameStore.getState().showTutorial('Objetivo completo! Siga a seta até o FINAL.');
+  }
+
+  private updateExitGuidance() {
+    const x = Math.max(14, Math.floor(this.scale.width * 0.10));
+    const y = Math.max(90, Math.floor(this.scale.height * 0.35));
+    const dist = Math.floor(Phaser.Math.Distance.Between(this.player.x, this.player.y, this.exitX, this.exitY));
+    this.exitGuideText
+      .setText(`FINAL liberado!\nDistância: ${dist}`)
+      .setPosition(x, y)
+      .setVisible(true);
+    const arrowX = x + 300;
+    const arrowY = y;
+    const angle = Math.atan2(this.exitY - this.player.y, this.exitX - this.player.x);
+    this.exitGuideArrow.setPosition(arrowX, arrowY).setRotation(angle).setVisible(true);
+  }
+}
+

@@ -4,6 +4,7 @@ import { Preloader } from './scenes/Preloader';
 import { MainMenu } from './scenes/MainMenu';
 import { Level1 } from './scenes/Level1';
 import { Level2 } from './scenes/Level2';
+import { Level3 } from './scenes/Level3';
 
 export const phaserConfig: Phaser.Types.Core.GameConfig = {
   type: Phaser.AUTO,
@@ -21,5 +22,5 @@ export const phaserConfig: Phaser.Types.Core.GameConfig = {
       debug: false, // Set to true for debugging physics
     },
   },
-  scene: [Boot, Preloader, MainMenu, Level1, Level2],
+  scene: [Boot, Preloader, MainMenu, Level1, Level2, Level3],
 };
