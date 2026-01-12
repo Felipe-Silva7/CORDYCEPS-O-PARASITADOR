@@ -1,0 +1,248 @@
+import { Scene } from 'phaser';
+import { Player } from '../entities/Player';
+import { Enemy, ENEMIES } from '../entities/Enemy';
+import { useGameStore } from '../../store/gameStore';
+import { playSound } from '../systems/Audio';
+
+export class Level1 extends Scene {
+  private player!: Player;
+  private enemies!: Phaser.Physics.Arcade.Group;
+  private nests!: Phaser.Physics.Arcade.StaticGroup;
+  private exitZone!: Phaser.GameObjects.Zone;
+  private infectionText!: Phaser.GameObjects.Text;
+  private infectionTarget: Enemy | null = null;
+  private infectionStartMs = 0;
+  private readonly infectionDurationMs = 2200;
+  private infectionBarBg!: Phaser.GameObjects.Rectangle;
+  private infectionBarFill!: Phaser.GameObjects.Rectangle;
+  private infectionBarLabel!: Phaser.GameObjects.Text;
+  private prevInteractDown = false;
+  private prevKeyEDown = false;
+
+  constructor() {
+    super('Level1');
+  }
+
+  create() {
+    const { showTutorial, hideTutorial } = useGameStore.getState();
+
+    // 1. Setup World
+    this.physics.world.setBounds(0, 0, 1600, 1200);
+    this.add.grid(800, 600, 1600, 1200, 32, 32, 0x222222).setAltFillStyle(0x1a1a1a);
+
+    // 2. Spawn Nests
+    this.nests = this.physics.add.staticGroup();
+    this.createNest(100, 100); // Start Nest
+    this.createNest(800, 600); // Mid Nest
+
+    // 3. Spawn Player
+    this.player = new Player(this, 100, 100);
+    
+    // Camera follow
+    this.cameras.main.startFollow(this.player, true, 0.1, 0.1);
+    this.cameras.main.setBounds(0, 0, 1600, 1200);
+
+    // 4. Spawn Enemies
+    this.enemies = this.physics.add.group({
+      classType: Enemy,
+      runChildUpdate: true
+    });
+
+    this.spawnEnemies();
+
+    // 5. Exit Zone (To Level 2)
+    // Placed at bottom right
+    const exitX = 1500;
+    const exitY = 1100;
+    this.add.rectangle(exitX, exitY, 100, 100, 0x0000ff, 0.3); // Visual marker
+    this.add.text(exitX, exitY - 70, 'SAÍDA → Fase 2', {
+      fontSize: '14px',
+      color: '#ffffff',
+      backgroundColor: 'rgba(0,0,0,0.6)',
+      padding: { x: 8, y: 4 },
+    }).setOrigin(0.5).setDepth(60);
+    this.exitZone = this.add.zone(exitX, exitY, 100, 100);
+    this.physics.add.existing(this.exitZone, true);
+
+    // 6. Collisions
+    this.physics.add.collider(this.player, this.nests, this.onNestTouch, undefined, this);
+    this.physics.add.collider(this.enemies, this.nests); 
+    this.physics.add.collider(this.enemies, this.enemies);
+    
+    this.physics.add.overlap(this.player, this.exitZone, this.onExitReach, undefined, this);
+
+    // 7. UI / Feedback
+    this.infectionText = this.add.text(0, 0, 'Aproxime-se: E para Infectar', {
+      fontSize: '16px',
+      color: '#ffffff',
+      backgroundColor: '#000000'
+    }).setVisible(false).setDepth(100);
+
+    this.infectionBarBg = this.add.rectangle(0, 0, 120, 14, 0x000000, 0.7).setVisible(false).setDepth(110);
+    this.infectionBarBg.setStrokeStyle(1, 0xffffff, 0.8);
+    this.infectionBarFill = this.add.rectangle(0, 0, 0, 10, 0x00ff00, 0.9).setVisible(false).setDepth(111);
+    this.infectionBarLabel = this.add.text(0, 0, 'Infectando...', {
+      fontSize: '12px',
+      color: '#ffffff',
+      backgroundColor: 'rgba(0,0,0,0.4)',
+      padding: { x: 6, y: 2 },
+    }).setOrigin(0.5).setVisible(false).setDepth(112);
+    
+    // Listen for player death
+    this.events.on('player-died', this.handlePlayerDeath, this);
+    
+    // 8. Tutorial
+    showTutorial("Bem-vindo, Esporo. Use WASD/Touch para mover. Encontre um hospedeiro!");
+    this.time.delayedCall(6000, () => {
+        showTutorial("Aproxime-se de um inseto e pressione E para infectar.");
+        this.time.delayedCall(5000, () => hideTutorial());
+    });
+  }
+
+  update(time: number, delta: number) {
+    this.player.update(time, delta);
+
+    // Check for infection targets
+    const { player: playerState, input } = useGameStore.getState();
+
+    const keyDown = this.player.infectionKey.isDown;
+    const interactPressed = (keyDown && !this.prevKeyEDown) || (input.interact && !this.prevInteractDown);
+    this.prevKeyEDown = keyDown;
+    this.prevInteractDown = input.interact;
+    
+    if (playerState.mode === 'spore') {
+      this.checkInfection(time, interactPressed);
+    } else {
+      this.infectionText.setVisible(false);
+      this.cancelInfection();
+    }
+  }
+
+  spawnEnemies() {
+    // Spawn some ants
+    for (let i = 0; i < 5; i++) {
+      const x = Phaser.Math.Between(300, 1500);
+      const y = Phaser.Math.Between(300, 1100);
+      const enemy = new Enemy(this, x, y, ENEMIES.ANT);
+      this.enemies.add(enemy);
+    }
+
+    // Spawn some spiders
+    for (let i = 0; i < 3; i++) {
+      const x = Phaser.Math.Between(500, 1500);
+      const y = Phaser.Math.Between(300, 1100);
+      const enemy = new Enemy(this, x, y, ENEMIES.SPIDER);
+      this.enemies.add(enemy);
+    }
+  }
+
+  createNest(x: number, y: number) {
+    const nest = this.nests.create(x, y, 'nest');
+    nest.refreshBody();
+  }
+
+  onNestTouch(_player: any, _nest: any) {
+    // Save checkpoint logic
+    // useGameStore.getState().addNest('Level1', nest.x, nest.y);
+    // Visual feedback?
+  }
+  
+  onExitReach(_player: any, _zone: any) {
+      // Go to Level 2
+      this.scene.start('Level2');
+  }
+
+  checkInfection(timeMs: number, interactPressed: boolean) {
+    const range = 90;
+
+    if (this.infectionTarget && (!this.infectionTarget.active || Phaser.Math.Distance.Between(this.player.x, this.player.y, this.infectionTarget.x, this.infectionTarget.y) > range)) {
+      this.cancelInfection();
+    }
+
+    if (this.infectionTarget) {
+      const t = this.infectionTarget;
+      const progress = Phaser.Math.Clamp((timeMs - this.infectionStartMs) / this.infectionDurationMs, 0, 1);
+      this.updateInfectionUi(t.x, t.y - 60, progress);
+
+      if (progress >= 1) {
+        this.infectEnemy(t);
+        this.cancelInfection();
+      }
+      return;
+    }
+
+    let nearestEnemy: Enemy | null = null;
+    let nearestDist = Number.POSITIVE_INFINITY;
+
+    this.enemies.getChildren().forEach((child) => {
+      const enemy = child as Enemy;
+      if (!enemy.active) return;
+      const dist = Phaser.Math.Distance.Between(this.player.x, this.player.y, enemy.x, enemy.y);
+      if (dist <= range && dist < nearestDist) {
+        nearestEnemy = enemy;
+        nearestDist = dist;
+      }
+    });
+
+    if (!nearestEnemy) {
+      this.infectionText.setVisible(false);
+      this.setInfectionUiVisible(false);
+      return;
+    }
+
+    const enemy = nearestEnemy as Enemy;
+    this.infectionText
+      .setText('Toque/Pressione E: Infectar (2s)')
+      .setPosition(enemy.x - 70, enemy.y - 60)
+      .setVisible(true);
+
+    if (interactPressed) {
+      this.infectionTarget = enemy;
+      this.infectionStartMs = timeMs;
+      this.infectionText.setVisible(false);
+      this.updateInfectionUi(enemy.x, enemy.y - 60, 0);
+    }
+  }
+
+  private updateInfectionUi(x: number, y: number, progress: number) {
+    const fullWidth = 120;
+    const fillWidth = Math.max(0, Math.floor(fullWidth * progress));
+    this.infectionBarBg.setPosition(x, y).setVisible(true);
+    this.infectionBarFill.setPosition(x - fullWidth / 2 + fillWidth / 2, y).setSize(fillWidth, 10).setVisible(true);
+    this.infectionBarLabel.setPosition(x, y - 18).setVisible(true);
+  }
+
+  private setInfectionUiVisible(visible: boolean) {
+    this.infectionBarBg.setVisible(visible);
+    this.infectionBarFill.setVisible(visible);
+    this.infectionBarLabel.setVisible(visible);
+  }
+
+  private cancelInfection() {
+    this.infectionTarget = null;
+    this.setInfectionUiVisible(false);
+  }
+
+  infectEnemy(enemy: Enemy) {
+    // 1. Update Store
+    const { setPlayerMode, addDna } = useGameStore.getState();
+    setPlayerMode('host', enemy.stats);
+    addDna(1);
+    
+    playSound('infect');
+
+    // 2. Destroy Enemy
+    enemy.destroy();
+
+    // 3. Visuals
+    this.cameras.main.shake(100, 0.01);
+  }
+
+  handlePlayerDeath() {
+      // Respawn at last nest or start
+      const { resetPlayerToSpore } = useGameStore.getState();
+      resetPlayerToSpore();
+      this.player.setPosition(100, 100);
+      this.player.setVelocity(0, 0);
+  }
+}

@@ -1,0 +1,242 @@
+🧠 CORDYCEPS — AI BUILD SPEC (Web Game)
+🎯 OBJETIVO
+
+Criar um jogo 2D top-down em React + Phaser 3, totalmente jogável no navegador, usando localStorage para salvar progresso, com foco em:
+
+Loop: Esporo → Infecta → Usa hospedeiro → Hospedeiro morre → Esporo
+
+Progressão por DNA
+
+Evolução permanente do fungo
+
+Fases com inimigos e objetivos
+
+Não usar backend, não usar banco externo, tudo deve persistir em localStorage.
+
+🧩 STACK OBRIGATÓRIO
+
+React 18+
+
+Phaser 3 (motor do jogo)
+
+Zustand (estado global)
+
+Howler.js (áudio)
+
+localStorage (save)
+
+🧱 ARQUITETURA
+
+Estrutura obrigatória:
+
+src/
+  game/
+    scenes/
+    entities/
+    systems/
+  ui/
+  store/
+  Game.tsx
+
+
+Separar:
+
+Lógica de jogo (Phaser)
+
+Estado persistente (Zustand + localStorage)
+
+UI (React)
+
+🦠 PLAYER STATES
+1️⃣ Modo Esporo
+hp = 1
+velocidade baixa
+tamanho pequeno
+
+
+Regras:
+
+Morre com 1 hit
+
+Invisível para predadores se parado
+
+Pode escalar superfícies orgânicas
+
+Pode infectar
+
+2️⃣ Modo Hospedeiro
+hp variável
+controle_fungico 0–100%
+
+
+Controle decai com o tempo
+
+Ao chegar em 0% → hospedeiro morre → volta para esporo
+
+Ao morrer por dano → esporo emerge
+
+🧬 SISTEMA DE INFECÇÃO
+
+Quando em modo esporo:
+
+Aproximar de inseto
+
+Pressionar E
+
+Barra de 2–5s
+
+Se concluir → controle total
+
+Se falhar → inseto foge
+
+🧠 ESTADO GLOBAL (Zustand)
+playerState = {
+  mode: 'spore' | 'host',
+  position,
+  currentHost,
+}
+
+evolutionState = {
+  dna,
+  upgrades[],
+}
+
+worldState = {
+  nests[],
+  enemies[],
+  phase,
+}
+
+
+Tudo isso deve salvar automaticamente em localStorage.
+
+🐜 HOSPEDEIROS
+Tipo	HP	Vel	ATK	Habilidades
+Formiga	100	2	15	Arrastar objetos, mordida
+Aranha	60	4	20	Escalar, teia, dash
+Louva-a-Deus	80	3	40	Invisibilidade, crítico
+Besouro	150	1.5	25	Armadura, investida
+Abelha	40	5	80	Voo, ferrão (morre)
+🧬 DNA
+Ação	DNA
+Infectar hospedeiro	+1
+Matar inimigo	+3
+Criar ninho	+5
+🌳 EVOLUÇÃO
+Corpo Fúngico
+
+Esporo resistente
+
+Esporo veloz
+
+Infecção silenciosa
+
+Dash
+
+Domínio Mental
+
+Hospedeiro dura mais
+
+Infecção rápida
+
+Multi-parasita
+
+Atrair inimigos
+
+Habilidades
+
+Ninho (checkpoint)
+
+Esporo cegante
+
+Explosão ao morrer
+
+Teleporte entre ninhos
+
+🪹 NINHOS
+
+Criados manualmente
+
+Funcionam como checkpoint
+
+Salvam automaticamente
+
+🗺️ FASES
+
+Tronco Caído (tutorial)
+
+Subsolo
+
+Raízes
+
+Formigueiro
+
+Território dos Predadores
+
+Fase Secreta (lagarto)
+
+Cada fase é uma Scene do Phaser.
+
+👾 INIMIGOS
+
+Formigas neutras
+
+Aranhas patrulha
+
+Vespas
+
+Centopeia (instakill)
+
+Lagarto (instakill)
+
+🎮 CONTROLES
+Ação	Tecla
+Movimento	WASD
+Infectar	E
+Ataque	Mouse
+Habilidade	Espaço
+Trocar hospedeiro	TAB
+Pause	ESC
+💾 SAVE
+
+Salvar em localStorage:
+
+DNA
+
+upgrades
+
+fase
+
+ninhos
+
+progresso
+
+🎯 OBJETIVO FINAL
+
+Permitir:
+
+Jogar
+
+Infectar
+
+Evoluir
+
+Morrer
+
+Recomeçar mais forte
+
+Chegar a finais diferentes
+
+🚨 PRIORIDADE
+
+O foco é:
+
+Loop jogável
+
+Sistemas funcionando
+
+Visual simples (placeholder)
+
+Código organizado
+
+Não priorizar arte.
