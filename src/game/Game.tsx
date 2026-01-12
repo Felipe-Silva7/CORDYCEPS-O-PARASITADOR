@@ -11,8 +11,11 @@ export const Game: React.FC = () => {
   const [showEvolution, setShowEvolution] = useState(false);
   const [phaserReady, setPhaserReady] = useState(false);
   const [isMobile, setIsMobile] = useState(false);
+  const [started, setStarted] = useState(false);
 
   useEffect(() => {
+    if (!started) return;
+
     if (!gameRef.current) {
       gameRef.current = new Phaser.Game(phaserConfig);
 
@@ -37,7 +40,7 @@ export const Game: React.FC = () => {
         }
       };
     }
-  }, []);
+  }, [started]);
 
   useEffect(() => {
     const mm = window.matchMedia('(max-width: 768px)');
@@ -63,7 +66,54 @@ export const Game: React.FC = () => {
     <div style={{ width: '100vw', height: '100vh', overflow: 'hidden', position: 'relative' }}>
       <div id="game-container" style={{ width: '100%', height: '100%' }} />
 
-      {!phaserReady && (
+      {!started && (
+        <div style={{
+          position: 'absolute',
+          inset: 0,
+          display: 'flex',
+          flexDirection: 'column',
+          alignItems: 'center',
+          justifyContent: 'center',
+          background: 'radial-gradient(circle at center, rgba(0,255,0,0.08), rgba(0,0,0,0.95))',
+          color: 'white',
+          zIndex: 100,
+          padding: '24px',
+          textAlign: 'center',
+        }}>
+          <div style={{
+            fontSize: isMobile ? '26px' : '44px',
+            fontWeight: 800,
+            color: '#00ff00',
+            marginBottom: '10px'
+          }}>
+            CORDYCEPS-O-PARASITADOR
+          </div>
+          <div style={{ opacity: 0.85, marginBottom: '18px', maxWidth: '720px', lineHeight: 1.4 }}>
+            Você é um esporo. Procure um hospedeiro, infecte, ganhe DNA e evolua.
+            <br />
+            {isMobile
+              ? 'Celular: D-pad mover • Botão E infectar • MENU/EVOLVE evoluir'
+              : 'PC: WASD mover • E infectar • M evoluir'}
+          </div>
+          <button
+            onClick={() => setStarted(true)}
+            style={{
+              padding: '12px 18px',
+              fontSize: '16px',
+              background: 'rgba(0,0,0,0.55)',
+              color: 'white',
+              border: '1px solid rgba(255,255,255,0.6)',
+              borderRadius: '10px',
+              cursor: 'pointer',
+              minWidth: '240px'
+            }}
+          >
+            INICIAR
+          </button>
+        </div>
+      )}
+
+      {started && !phaserReady && (
         <div style={{
           position: 'absolute',
           inset: 0,
@@ -98,15 +148,15 @@ export const Game: React.FC = () => {
         </div>
       )}
       
-      {!showEvolution && <HUD />}
-      {!showEvolution && <MobileControls />}
-      {!showEvolution && <TutorialOverlay />}
+      {started && !showEvolution && <HUD />}
+      {started && !showEvolution && <MobileControls />}
+      {started && !showEvolution && <TutorialOverlay />}
       
-      {showEvolution && (
+      {started && showEvolution && (
         <EvolutionMenu onClose={() => setShowEvolution(false)} />
       )}
       
-      {!isMobile && (
+      {started && !isMobile && (
         <div style={{
           position: 'absolute',
           bottom: '10px',
@@ -120,7 +170,7 @@ export const Game: React.FC = () => {
         </div>
       )}
       
-      {isMobile && !showEvolution && (
+      {started && isMobile && !showEvolution && (
         <button
           onClick={() => setShowEvolution(true)}
           style={{

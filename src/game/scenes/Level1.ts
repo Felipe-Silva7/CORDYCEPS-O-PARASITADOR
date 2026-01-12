@@ -92,10 +92,13 @@ export class Level1 extends Scene {
     this.events.on('player-died', this.handlePlayerDeath, this);
     
     // 8. Tutorial
-    showTutorial("Bem-vindo, Esporo. Use WASD/Touch para mover. Encontre um hospedeiro!");
-    this.time.delayedCall(6000, () => {
-        showTutorial("Aproxime-se de um inseto e pressione E para infectar.");
-        this.time.delayedCall(5000, () => hideTutorial());
+    showTutorial("Você é um ESporo. Objetivo: achar um hospedeiro e infectar para ganhar DNA.");
+    this.time.delayedCall(6500, () => {
+      showTutorial("Chegue perto de Formiga/Aranha → aperte E → espere a barra encher.");
+      this.time.delayedCall(6500, () => {
+        showTutorial("Dica: os nomes dos inimigos aparecem em cima deles. Vá até a SAÍDA para a Fase 2.");
+        this.time.delayedCall(6500, () => hideTutorial());
+      });
     });
   }
 

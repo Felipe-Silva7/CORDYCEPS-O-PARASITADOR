@@ -52,8 +52,8 @@ export const MobileControls: React.FC = () => {
   };
 
   const btnStyle: React.CSSProperties = {
-    width: '60px',
-    height: '60px',
+    width: '56px',
+    height: '56px',
     backgroundColor: 'rgba(255, 255, 255, 0.2)',
     border: '2px solid rgba(255, 255, 255, 0.5)',
     borderRadius: '50%',
@@ -61,7 +61,7 @@ export const MobileControls: React.FC = () => {
     alignItems: 'center',
     justifyContent: 'center',
     color: 'white',
-    fontSize: '24px',
+    fontSize: '22px',
     userSelect: 'none',
     touchAction: 'none'
   };
@@ -69,7 +69,7 @@ export const MobileControls: React.FC = () => {
   return (
     <div style={{
       position: 'absolute',
-      bottom: '20px',
+      bottom: 'calc(env(safe-area-inset-bottom, 0px) + 90px)',
       left: '0',
       width: '100%',
       height: '150px',

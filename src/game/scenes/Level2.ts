@@ -49,7 +49,7 @@ export class Level2 extends Scene {
     this.physics.add.collider(this.enemies, this.enemies);
 
     // 6. Tutorial Message
-    useGameStore.getState().showTutorial("Level 2: O Formigueiro. Cuidado com os guardas.");
+    useGameStore.getState().showTutorial("Fase 2: Formigueiro. Mesma regra: aproxime → E → espere a barra.");
     
     // Hide tutorial after 5s
     this.time.delayedCall(5000, () => {
