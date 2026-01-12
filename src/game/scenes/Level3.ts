@@ -30,6 +30,7 @@ export class Level3 extends Scene {
   private exitMarker!: Phaser.GameObjects.Rectangle;
   private exitGuideText!: Phaser.GameObjects.Text;
   private exitGuideArrow!: Phaser.GameObjects.Triangle;
+  private exitLabel!: Phaser.GameObjects.Text;
   private startX = 260;
   private startY = 1320;
   private failingRun = false;
@@ -111,7 +112,7 @@ export class Level3 extends Scene {
     this.physics.add.existing(this.exitZone, true);
     (this.exitZone.body as Phaser.Physics.Arcade.StaticBody).enable = false;
     this.physics.add.overlap(this.player, this.exitZone, () => this.scene.start('MainMenu'), undefined, this);
-    this.add.text(this.exitX, this.exitY - 80, 'FIM', {
+    this.exitLabel = this.add.text(this.exitX, this.exitY - 80, 'FIM', {
       fontSize: '18px',
       color: '#ffffff',
       backgroundColor: 'rgba(0,0,0,0.6)',
@@ -319,6 +320,7 @@ export class Level3 extends Scene {
   private unlockExit() {
     this.exitMarker.setVisible(true);
     this.exitZone.setVisible(true);
+    this.exitLabel.setVisible(true);
     (this.exitZone.body as Phaser.Physics.Arcade.StaticBody).enable = true;
     useGameStore.getState().showTutorial('Objetivo completo! Siga a seta até o FINAL.');
   }

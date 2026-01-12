@@ -8,6 +8,7 @@ import { TutorialOverlay } from '../ui/TutorialOverlay';
 
 export const Game: React.FC = () => {
   const gameRef = useRef<Phaser.Game | null>(null);
+  const pausedScenesRef = useRef<string[]>([]);
   const [showEvolution, setShowEvolution] = useState(false);
   const [phaserReady, setPhaserReady] = useState(false);
   const [isMobile, setIsMobile] = useState(false);
@@ -61,6 +62,33 @@ export const Game: React.FC = () => {
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, []);
+
+  useEffect(() => {
+    const game = gameRef.current;
+    if (!started || !game) return;
+
+    if (showEvolution) {
+      pausedScenesRef.current = [];
+      const activeScenes = game.scene.getScenes(true);
+      activeScenes.forEach((s) => {
+        if (!s.scene.isPaused()) {
+          s.scene.pause();
+          pausedScenesRef.current.push(s.scene.key);
+        }
+      });
+      game.input.enabled = false;
+      return;
+    }
+
+    pausedScenesRef.current.forEach((key) => {
+      const s = game.scene.getScene(key);
+      if (s && s.scene.isPaused()) {
+        s.scene.resume();
+      }
+    });
+    pausedScenesRef.current = [];
+    game.input.enabled = true;
+  }, [showEvolution, started]);
 
   return (
     <div style={{ width: '100vw', height: '100vh', overflow: 'hidden', position: 'relative' }}>

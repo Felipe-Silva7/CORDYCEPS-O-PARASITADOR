@@ -27,6 +27,7 @@ export class Level2 extends Scene {
   private exitY = 1900;
   private exitZone!: Phaser.GameObjects.Zone;
   private exitMarker!: Phaser.GameObjects.Rectangle;
+  private exitLabel!: Phaser.GameObjects.Text;
   private exitGuideText!: Phaser.GameObjects.Text;
   private exitGuideArrow!: Phaser.GameObjects.Triangle;
   private startX = 220;
@@ -123,6 +124,12 @@ export class Level2 extends Scene {
     this.updateObjectiveText();
 
     this.exitMarker = this.add.rectangle(this.exitX, this.exitY, 120, 120, 0x00aaff, 0.25).setVisible(false);
+    this.exitLabel = this.add.text(this.exitX, this.exitY - 80, 'SAÍDA → Fase 3', {
+      fontSize: '18px',
+      color: '#ffffff',
+      backgroundColor: 'rgba(0,0,0,0.6)',
+      padding: { x: 10, y: 6 },
+    }).setOrigin(0.5).setDepth(60).setVisible(false);
     this.exitZone = this.add.zone(this.exitX, this.exitY, 120, 120).setVisible(false);
     this.physics.add.existing(this.exitZone, true);
     (this.exitZone.body as Phaser.Physics.Arcade.StaticBody).enable = false;
@@ -286,6 +293,7 @@ export class Level2 extends Scene {
   private unlockExitToLevel3() {
     this.exitMarker.setVisible(true);
     this.exitZone.setVisible(true);
+    this.exitLabel.setVisible(true);
     (this.exitZone.body as Phaser.Physics.Arcade.StaticBody).enable = true;
     useGameStore.getState().showTutorial('Objetivo completo! Vá para a SAÍDA (Fase 3).');
   }

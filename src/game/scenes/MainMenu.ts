@@ -1,4 +1,5 @@
 import { Scene } from 'phaser';
+import { useGameStore } from '../../store/gameStore';
 
 export class MainMenu extends Scene {
   constructor() {
@@ -49,6 +50,11 @@ export class MainMenu extends Scene {
     }).setOrigin(0.5);
 
     this.input.on('pointerdown', () => {
+      const { resetPlayerToSpore, resetLives, hideTutorial, setInput } = useGameStore.getState();
+      hideTutorial();
+      setInput({ up: false, down: false, left: false, right: false, interact: false, attack: false });
+      resetLives();
+      resetPlayerToSpore();
       this.scene.start('Level1');
     });
   }
