@@ -1,73 +1,72 @@
-# React + TypeScript + Vite
+# CORDYCEPS-O-PARASITADOR
 
-This template provides a minimal setup to get React working in Vite with HMR and some ESLint rules.
+Um jogo de ação e sobrevivência 2D onde você controla um fungo parasita (Cordyceps). Seu objetivo é infectar insetos, usá-los como hospedeiros para sobreviver, coletar DNA e evoluir até dominar o formigueiro.
 
-Currently, two official plugins are available:
+## 🎮 Como Jogar
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Babel](https://babeljs.io/) (or [oxc](https://oxc.rs) when used in [rolldown-vite](https://vite.dev/guide/rolldown)) for Fast Refresh
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/) for Fast Refresh
+Você começa como um **Esporo** frágil. Sua vida e tempo são limitados.
 
-## React Compiler
+1.  **Infecte**: Aproxime-se de insetos (Formigas ou Aranhas) e use a tecla de interação para infectá-los.
+2.  **Sobreviva**: Como hospedeiro, você ganha as habilidades dele (velocidade, ataque), mas seu **Controle Fúngico** decai com o tempo.
+3.  **Troque**: Antes que o controle acabe (ou o hospedeiro morra), infecte outro inseto. Se o controle zerar, você perde a fase!
+4.  **Evolua**: Colete DNA infectando inimigos e use o menu de evolução para melhorar seus atributos.
+5.  **Avance**: Complete os objetivos de cada fase (ex: infectar X inimigos) para liberar a saída.
 
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
+### Controles
 
-## Expanding the ESLint configuration
+| Ação | PC (Teclado) | Mobile (Toque) |
+| :--- | :--- | :--- |
+| **Mover** | W, A, S, D | D-pad virtual (Esquerda) |
+| **Infectar / Interagir** | Tecla **E** | Botão **E** (Direita) |
+| **Menu de Evolução** | Tecla **M** | Botão **MENU/EVOLVE** |
 
-If you are developing a production application, we recommend updating the configuration to enable type-aware lint rules:
+## 🚀 Fases
 
-```js
-export default defineConfig([
-  globalIgnores(['dist']),
-  {
-    files: ['**/*.{ts,tsx}'],
-    extends: [
-      // Other configs...
+-   **Fase 1 (O Início)**: Aprenda a se mover e infectar. Fuja dos caçadores e encontre a saída.
+-   **Fase 2 (O Formigueiro)**: Um labirinto mais complexo. Objetivo: Infectar múltiplos hospedeiros para liberar a passagem.
+-   **Fase 3 (A Arena Final)**: Sobreviva ao ataque massivo e infecte o alvo final (Aranha) para vencer.
 
-      // Remove tseslint.configs.recommended and replace with this
-      tseslint.configs.recommendedTypeChecked,
-      // Alternatively, use this for stricter rules
-      tseslint.configs.strictTypeChecked,
-      // Optionally, add this for stylistic rules
-      tseslint.configs.stylisticTypeChecked,
+## 🛠️ Tecnologias Utilizadas
 
-      // Other configs...
-    ],
-    languageOptions: {
-      parserOptions: {
-        project: ['./tsconfig.node.json', './tsconfig.app.json'],
-        tsconfigRootDir: import.meta.dirname,
-      },
-      // other options...
-    },
-  },
-])
-```
+Este projeto foi construído com uma combinação moderna de tecnologias web:
 
-You can also install [eslint-plugin-react-x](https://github.com/Rel1cx/eslint-react/tree/main/packages/plugins/eslint-plugin-react-x) and [eslint-plugin-react-dom](https://github.com/Rel1cx/eslint-react/tree/main/packages/plugins/eslint-plugin-react-dom) for React-specific lint rules:
+-   **[React](https://react.dev/)**: Para a interface de usuário (HUD, Menus, Controles Mobile).
+-   **[Phaser 3](https://phaser.io/)**: Engine de jogo 2D poderosa para renderização, física e lógica de jogo.
+-   **[TypeScript](https://www.typescriptlang.org/)**: Para tipagem estática e segurança no código.
+-   **[Vite](https://vitejs.dev/)**: Build tool rápida para desenvolvimento e produção.
+-   **[Zustand](https://github.com/pmndrs/zustand)**: Gerenciamento de estado global (vidas, DNA, progresso) com persistência.
 
-```js
-// eslint.config.js
-import reactX from 'eslint-plugin-react-x'
-import reactDom from 'eslint-plugin-react-dom'
+## 📦 Como Rodar Localmente
 
-export default defineConfig([
-  globalIgnores(['dist']),
-  {
-    files: ['**/*.{ts,tsx}'],
-    extends: [
-      // Other configs...
-      // Enable lint rules for React
-      reactX.configs['recommended-typescript'],
-      // Enable lint rules for React DOM
-      reactDom.configs.recommended,
-    ],
-    languageOptions: {
-      parserOptions: {
-        project: ['./tsconfig.node.json', './tsconfig.app.json'],
-        tsconfigRootDir: import.meta.dirname,
-      },
-      // other options...
-    },
-  },
-])
-```
+Certifique-se de ter o [Node.js](https://nodejs.org/) instalado.
+
+1.  Clone o repositório:
+    ```bash
+    git clone https://github.com/seu-usuario/cordyceps-o-parasitador.git
+    cd cordyceps-o-parasitador
+    ```
+
+2.  Instale as dependências:
+    ```bash
+    npm install
+    ```
+
+3.  Rode o servidor de desenvolvimento:
+    ```bash
+    npm run dev
+    ```
+
+4.  Abra no navegador (geralmente em `http://localhost:5173`).
+
+## 📂 Estrutura do Projeto
+
+-   `src/game/`: Lógica principal do Phaser.
+    -   `scenes/`: Cenas do jogo (MainMenu, Level1, Level2, etc).
+    -   `entities/`: Classes de objetos (Player, Enemy, Hunter).
+-   `src/ui/`: Componentes React sobrepostos ao Canvas (HUD, MobileControls).
+-   `src/store/`: Gerenciamento de estado global (GameStore).
+
+## 📝 Créditos
+
+Desenvolvido como um projeto de estudo e diversão.
+**Conceito**: Inspirado no fungo real *Ophiocordyceps unilateralis*.
