@@ -2,7 +2,7 @@
 
 Um jogo de ação e sobrevivência 2D onde você controla um fungo parasita (Cordyceps). Seu objetivo é infectar insetos, usá-los como hospedeiros para sobreviver, coletar DNA e evoluir até dominar o formigueiro.
 
-## 🎮 Como Jogar
+## Como Jogar
 
 Você começa como um **Esporo** frágil. Sua vida e tempo são limitados.
 
@@ -20,13 +20,13 @@ Você começa como um **Esporo** frágil. Sua vida e tempo são limitados.
 | **Infectar / Interagir** | Tecla **E** | Botão **E** (Direita) |
 | **Menu de Evolução** | Tecla **M** | Botão **MENU/EVOLVE** |
 
-## 🚀 Fases
+## Fases
 
 -   **Fase 1 (O Início)**: Aprenda a se mover e infectar. Fuja dos caçadores e encontre a saída.
 -   **Fase 2 (O Formigueiro)**: Um labirinto mais complexo. Objetivo: Infectar múltiplos hospedeiros para liberar a passagem.
 -   **Fase 3 (A Arena Final)**: Sobreviva ao ataque massivo e infecte o alvo final (Aranha) para vencer.
 
-## 🛠️ Tecnologias Utilizadas
+## Tecnologias Utilizadas
 
 Este projeto foi construído com uma combinação moderna de tecnologias web:
 
@@ -36,7 +36,7 @@ Este projeto foi construído com uma combinação moderna de tecnologias web:
 -   **[Vite](https://vitejs.dev/)**: Build tool rápida para desenvolvimento e produção.
 -   **[Zustand](https://github.com/pmndrs/zustand)**: Gerenciamento de estado global (vidas, DNA, progresso) com persistência.
 
-## 📦 Como Rodar Localmente
+## Como Rodar Localmente
 
 Certifique-se de ter o [Node.js](https://nodejs.org/) instalado.
 
@@ -58,7 +58,7 @@ Certifique-se de ter o [Node.js](https://nodejs.org/) instalado.
 
 4.  Abra no navegador (geralmente em `http://localhost:5173`).
 
-## 📂 Estrutura do Projeto
+## Estrutura do Projeto
 
 -   `src/game/`: Lógica principal do Phaser.
     -   `scenes/`: Cenas do jogo (MainMenu, Level1, Level2, etc).
@@ -66,7 +66,7 @@ Certifique-se de ter o [Node.js](https://nodejs.org/) instalado.
 -   `src/ui/`: Componentes React sobrepostos ao Canvas (HUD, MobileControls).
 -   `src/store/`: Gerenciamento de estado global (GameStore).
 
-## 📝 Créditos
+## Créditos
 
 Desenvolvido como um projeto de estudo e diversão.
 **Conceito**: Inspirado no fungo real *Ophiocordyceps unilateralis*.
